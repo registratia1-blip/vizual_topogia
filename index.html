@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Топологии компьютерных сетей</title>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --dim: #7d8590;
+    --bus-color: #f7a800;
+    --ring-color: #3fb950;
+    --star-color: #58a6ff;
+    --dist-color: #e040fb;
+    --packet: #ff7b72;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  header {
+    text-align: center;
+    padding: 40px 20px 20px;
+  }
+
+  h1 {
+    font-family: 'Russo One', sans-serif;
+    font-size: clamp(22px, 4vw, 38px);
+    letter-spacing: 2px;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+
+  /* Tab navigation */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px 20px 0;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    font-family: 'Russo One', sans-serif;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    padding: 12px 28px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    color: var(--dim);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-transform: uppercase;
+  }
+
+  .tab:hover { color: var(--text); border-color: #444; }
+  .tab.active-bus   { border-color: var(--bus-color);  color: var(--bus-color);  background: rgba(247,168,0,0.08); }
+  .tab.active-ring  { border-color: var(--ring-color); color: var(--ring-color); background: rgba(63,185,80,0.08); }
+  .tab.active-star  { border-color: var(--star-color); color: var(--star-color); background: rgba(88,166,255,0.08); }
+
+  /* Main content */
+  .content {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 30px 20px 60px;
+  }
+
+  .topology-panel {
+    display: none;
+    animation: fade-in 0.4s ease;
+  }
+  .topology-panel.visible { display: block; }
+  @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Canvas card */
+  .canvas-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .canvas-card canvas {
+    display: block;
+    width: 100%;
+    height: 340px;
+    border-radius: 8px;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .btn-anim {
+    font-family: 'Russo One', sans-serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 10px 22px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-bus  { background: var(--bus-color);  color: #000; }
+  .btn-ring { background: var(--ring-color); color: #000; }
+  .btn-star { background: var(--star-color); color: #000; }
+  .btn-anim:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  .btn-stop {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: 'Russo One', sans-serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 10px 22px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-stop:hover { border-color: var(--text); color: var(--text); }
+
+  .status-text {
+    font-size: 13px;
+    color: var(--dim);
+    font-style: italic;
+  }
+
+  /* Info grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .info-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .info-card h3 {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .info-card ul {
+    list-style: none;
+    font-size: 14px;
+    color: var(--dim);
+    line-height: 1.8;
+  }
+
+  .info-card ul li::before { content: "→  "; }
+
+  .plus  h3 { color: var(--ring-color); }
+  .minus h3 { color: var(--packet); }
+  .facts h3 { color: var(--star-color); }
+
+  /* Analogy box */
+  .analogy {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid;
+    border-radius: 12px;
+    padding: 20px 24px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--dim);
+  }
+  .analogy strong { color: var(--text); }
+  .analogy-bus  { border-left-color: var(--bus-color); }
+  .analogy-ring { border-left-color: var(--ring-color); }
+  .analogy-star { border-left-color: var(--star-color); }
+
+  .analogy-label {
+    font-family: 'Russo One', sans-serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .analogy-bus  .analogy-label { color: var(--bus-color); }
+  .analogy-ring .analogy-label { color: var(--ring-color); }
+  .analogy-star .analogy-label { color: var(--star-color); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🖧 ТОПОЛОГИИ СЕТЕЙ</h1>
+  <p class="subtitle">Интерактивная визуализация · Информатика 11 класс</p>
+</header>
+
+<div class="tabs">
+  <div class="tab active-bus" onclick="showTab('bus')">━ Шина</div>
+  <div class="tab" onclick="showTab('ring')">○ Кольцо</div>
+  <div class="tab" onclick="showTab('star')">★ Звезда</div>
+  <div class="tab" onclick="showTab('dist')">⬡ Распределённая</div>
+</div>
+
+<div class="content">
+
+  <!-- ══════════ ШИНА ══════════ -->
+  <div class="topology-panel visible" id="panel-bus">
+    <div class="canvas-card">
+      <canvas id="canvas-bus"></canvas>
+      <div class="controls">
+        <button class="btn-anim btn-bus" onclick="animateBus()">▶ Отправить пакет</button>
+        <button class="btn-stop" onclick="stopBus()">■ Стоп</button>
+        <span class="status-text" id="status-bus">Нажмите «Отправить пакет» чтобы увидеть передачу данных</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-card plus">
+        <h3>✓ Достоинства</h3>
+        <ul>
+          <li>Мало кабеля</li>
+          <li>Не нужен коммутатор</li>
+          <li>Простой монтаж</li>
+          <li>Дёшево</li>
+        </ul>
+      </div>
+      <div class="info-card minus">
+        <h3>✗ Недостатки</h3>
+        <ul>
+          <li>Обрыв — вся сеть стоит</li>
+          <li>Коллизии пакетов</li>
+          <li>Все видят чужие данные</li>
+          <li>Чем больше ПК — тем медленнее</li>
+        </ul>
+      </div>
+      <div class="info-card facts">
+        <h3>ℹ Факты</h3>
+        <ul>
+          <li>Стандарт 1980–90-х годов</li>
+          <li>Коаксиальный кабель</li>
+          <li>Сейчас в автомобилях (CAN-bus)</li>
+          <li>Внутри ПК (USB, PCI-E)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="analogy analogy-bus">
+      <div class="analogy-label">💬 Аналогия для урока</div>
+      <strong>Общий чат класса в мессенджере.</strong> Когда ты пишешь сообщение — его видят <strong>все</strong> в чате. Нужный человек читает, остальные игнорируют. Но все всё равно получили пакет данных.
+    </div>
+  </div>
+
+  <!-- ══════════ КОЛЬЦО ══════════ -->
+  <div class="topology-panel" id="panel-ring">
+    <div class="canvas-card">
+      <canvas id="canvas-ring"></canvas>
+      <div class="controls">
+        <button class="btn-anim btn-ring" onclick="animateRing()">▶ Запустить токен</button>
+        <button class="btn-stop" onclick="stopRing()">■ Стоп</button>
+        <span class="status-text" id="status-ring">Нажмите «Запустить токен» чтобы увидеть передачу данных</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-card plus">
+        <h3>✓ Достоинства</h3>
+        <ul>
+          <li>Нет коллизий</li>
+          <li>Чёткая очерёдность</li>
+          <li>Не нужен коммутатор</li>
+          <li>Предсказуемость</li>
+        </ul>
+      </div>
+      <div class="info-card minus">
+        <h3>✗ Недостатки</h3>
+        <ul>
+          <li>Обрыв — вся сеть стоит</li>
+          <li>Данные проходят через всех</li>
+          <li>Добавить ПК сложно</li>
+          <li>Задержка при большом кольце</li>
+        </ul>
+      </div>
+      <div class="info-card facts">
+        <h3>ℹ Факты</h3>
+        <ul>
+          <li>Token Ring — стандарт IBM</li>
+          <li>Популярен в 1980–2000-х</li>
+          <li>Банки и госструктуры</li>
+          <li>Сейчас — оптика провайдеров</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="analogy analogy-ring">
+      <div class="analogy-label">💬 Аналогия для урока</div>
+      <strong>Передача записки по рядам в классе.</strong> Записка идёт от парты к парте по цепочке. Каждый берёт, смотрит — <strong>не мне</strong>, передаю дальше. Пока не дойдёт до нужного человека.
+    </div>
+  </div>
+
+  <!-- ══════════ ЗВЕЗДА ══════════ -->
+  <div class="topology-panel" id="panel-star">
+    <div class="canvas-card">
+      <canvas id="canvas-star"></canvas>
+      <div class="controls">
+        <button class="btn-anim btn-star" onclick="animateStar()">▶ Отправить пакет</button>
+        <button class="btn-stop" onclick="stopStar()">■ Стоп</button>
+        <span class="status-text" id="status-star">Нажмите «Отправить пакет» чтобы увидеть передачу данных</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-card plus">
+        <h3>✓ Достоинства</h3>
+        <ul>
+          <li>Обрыв одного — остальные работают</li>
+          <li>Нет коллизий</li>
+          <li>Только адресат видит данные</li>
+          <li>Легко добавить ПК</li>
+        </ul>
+      </div>
+      <div class="info-card minus">
+        <h3>✗ Недостатки</h3>
+        <ul>
+          <li>Коммутатор — единая точка отказа</li>
+          <li>Много кабеля</li>
+          <li>Нужен коммутатор (стоит денег)</li>
+        </ul>
+      </div>
+      <div class="info-card facts">
+        <h3>ℹ Факты</h3>
+        <ul>
+          <li>Современный стандарт</li>
+          <li>Все офисы, школы, дома</li>
+          <li>Розетка RJ-45 в стене</li>
+          <li>Победила в 1990-х</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="analogy analogy-star">
+      <div class="analogy-label">💬 Аналогия для урока</div>
+      <strong>Личное сообщение в мессенджере.</strong> Ты пишешь конкретному человеку — коммутатор как почтальон доставляет <strong>только ему.</strong> Остальные не получают ничего и не знают о существовании этого сообщения.
+    </div>
+  </div>
+
+
+  <!-- ══════════ РАСПРЕДЕЛЁННАЯ ══════════ -->
+  <div class="topology-panel" id="panel-dist">
+    <div class="canvas-card">
+      <canvas id="canvas-dist"></canvas>
+      <div class="controls">
+        <button class="btn-anim" style="background:var(--dist-color);color:#000" onclick="animateDist()">▶ Найти кратчайший путь</button>
+        <button class="btn-stop" onclick="stopDist()">■ Стоп</button>
+        <span class="status-text" id="status-dist">Нажмите «Найти кратчайший путь» — алгоритм найдёт кратчайший путь и покажет переключение при обрыве</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-card plus">
+        <h3>✓ Достоинства</h3>
+        <ul>
+          <li>Несколько путей между узлами</li>
+          <li>Высокая надёжность</li>
+          <li>Обрыв кабеля — данные идут в обход</li>
+          <li>Нет единой точки отказа</li>
+        </ul>
+      </div>
+      <div class="info-card minus">
+        <h3>✗ Недостатки</h3>
+        <ul>
+          <li>Много кабеля</li>
+          <li>Сложная маршрутизация</li>
+          <li>Дорогое оборудование</li>
+          <li>Сложно настраивать</li>
+        </ul>
+      </div>
+      <div class="info-card facts">
+        <h3>ℹ Факты</h3>
+        <ul>
+          <li>Основа Интернета</li>
+          <li>Военные и банковские сети</li>
+          <li>Магистральные сети провайдеров</li>
+          <li>Придумана для ARPANET (1969)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="analogy" style="border-left-color:var(--dist-color)">
+      <div class="analogy-label" style="color:var(--dist-color)">💬 Аналогия для урока</div>
+      <strong>Дорожная сеть города.</strong> Из точки А в точку Б можно добраться несколькими маршрутами. Если одна дорога перекрыта — едем в объезд. Именно так работает Интернет: пакет всегда найдёт путь, даже если часть сети не работает.
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════
+function resizeCanvas(canvas) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width  = rect.width - 40;
+  canvas.height = 340;
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function drawPC(ctx, x, y, label, color, highlight = false, size = 28) {
+  // Monitor body
+  ctx.save();
+  if (highlight) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 20;
+  }
+  // Screen
+  ctx.fillStyle = highlight ? color : '#21262d';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x - size/2, y - size/2, size, size * 0.7, 4);
+  ctx.fill(); ctx.stroke();
+  // Screen inner
+  ctx.fillStyle = highlight ? 'rgba(255,255,255,0.3)' : 'rgba(88,166,255,0.1)';
+  ctx.fillRect(x - size/2 + 4, y - size/2 + 4, size - 8, size * 0.7 - 8);
+  // Stand
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 4, y - size/2 + size*0.7, 8, 6);
+  ctx.fillRect(x - 10, y - size/2 + size*0.7 + 6, 20, 3);
+  // Label
+  ctx.fillStyle = highlight ? '#fff' : '#7d8590';
+  ctx.font = `bold 11px Nunito, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(label, x, y + size * 0.5);
+  ctx.restore();
+}
+
+function drawSwitch(ctx, x, y, color) {
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 25;
+  ctx.fillStyle = '#21262d';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(x - 36, y - 16, 72, 32, 6);
+  ctx.fill(); ctx.stroke();
+  // Ports dots
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x - 22 + i * 9, y + 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = color;
+  ctx.font = 'bold 10px Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SWITCH', x, y - 4);
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════
+// BUS TOPOLOGY
+// ══════════════════════════════════════════
+let busAnim = null;
+let busFrame = 0;
+
+function drawBusStatic(ctx, w, h, packetX = -1, fromIdx = -1, toIdx = -1, phase = 0) {
+  ctx.clearRect(0, 0, w, h);
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--bus-color').trim() || '#f7a800';
+  const pcs = 5;
+  const margin = 80;
+  const spacing = (w - margin * 2) / (pcs - 1);
+  const busY = h / 2;
+  const pcY = busY - 80;
+
+  // Main bus cable
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(margin - 20, busY);
+  ctx.lineTo(w - margin + 20, busY);
+  ctx.stroke();
+  // Terminators
+  for (const tx of [margin - 20, w - margin + 20]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(tx, busY, 8, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Draw PCs and connectors
+  for (let i = 0; i < pcs; i++) {
+    const x = margin + i * spacing;
+    // T-connector vertical line
+    ctx.save();
+    ctx.strokeStyle = (i === fromIdx || i === toIdx) ? color : '#30363d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, busY);
+    ctx.lineTo(x, pcY + 14);
+    ctx.stroke();
+    ctx.restore();
+
+    const isActive = i === fromIdx || i === toIdx;
+    drawPC(ctx, x, pcY, `ПК ${i+1}`, color, isActive);
+  }
+
+  // Packet on bus
+  if (packetX >= 0) {
+    ctx.save();
+    ctx.shadowColor = '#ff7b72';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ff7b72';
+    ctx.beginPath();
+    ctx.roundRect(packetX - 16, busY - 10, 32, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px Nunito';
+    ctx.textAlign = 'center';
+    ctx.fillText('DATA', packetX, busY + 4);
+    ctx.restore();
+
+    // Collision sparks at all other nodes if phase > 0.3
+    if (phase > 0.3) {
+      for (let i = 0; i < pcs; i++) {
+        if (i !== fromIdx) {
+          const x = margin + i * spacing;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, (phase - 0.3) * 3);
+          ctx.fillStyle = '#ff7b72';
+          ctx.font = '14px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('👁', x, busY - 20);
+          ctx.restore();
+        }
+      }
+    }
+  }
+}
+
+function animateBus() {
+  stopBus();
+  const canvas = document.getElementById('canvas-bus');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const color = '#f7a800';
+  const pcs = 5;
+  const margin = 80;
+  const spacing = (w - margin * 2) / (pcs - 1);
+  const busY = h / 2;
+
+  const fromIdx = 0;
+  const toIdx = 3;
+  const startX = margin + fromIdx * spacing;
+  const endX   = margin + toIdx   * spacing;
+
+  document.getElementById('status-bus').textContent = 'ПК 1 отправляет пакет ПК 4 — пакет идёт по общему кабелю, все узлы его видят...';
+
+  let t = 0;
+  function frame() {
+    t += 0.008;
+    const phase = Math.min(t, 1);
+    const px = lerp(startX, endX, phase);
+    drawBusStatic(ctx, w, h, px, fromIdx, toIdx, phase);
+
+    if (phase < 1) {
+      busAnim = requestAnimationFrame(frame);
+    } else {
+      document.getElementById('status-bus').textContent = '✅ Пакет доставлен ПК 4. Все остальные ПК тоже «видели» пакет, но проигнорировали его.';
+      setTimeout(() => drawBusStatic(ctx, w, h), 2500);
+    }
+  }
+  busAnim = requestAnimationFrame(frame);
+}
+
+function stopBus() {
+  if (busAnim) { cancelAnimationFrame(busAnim); busAnim = null; }
+  const canvas = document.getElementById('canvas-bus');
+  drawBusStatic(canvas.getContext('2d'), canvas.width, canvas.height);
+  document.getElementById('status-bus').textContent = 'Нажмите «Отправить пакет» чтобы увидеть передачу данных';
+}
+
+// ══════════════════════════════════════════
+// RING TOPOLOGY
+// ══════════════════════════════════════════
+let ringAnim = null;
+
+function drawRingStatic(ctx, w, h, tokenAngle = -1, activeNode = -1, targetNode = -1) {
+  ctx.clearRect(0, 0, w, h);
+  const color = '#3fb950';
+  const pcs = 6;
+  const cx = w / 2, cy = h / 2;
+  const r = Math.min(w, h) * 0.32;
+
+  // Ring cable
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.strokeStyle = '#30363d';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Node positions
+  const nodes = [];
+  for (let i = 0; i < pcs; i++) {
+    const angle = (i / pcs) * Math.PI * 2 - Math.PI / 2;
+    nodes.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r, angle });
+  }
+
+  // Highlight active arc segment
+  if (activeNode >= 0 && tokenAngle >= 0) {
+    const startA = nodes[activeNode].angle;
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, startA, tokenAngle);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw nodes
+  nodes.forEach((n, i) => {
+    const isActive = i === activeNode || i === targetNode;
+    drawPC(ctx, n.x, n.y, `ПК ${i+1}`, color, isActive, 24);
+  });
+
+  // Token (moving packet)
+  if (tokenAngle >= 0) {
+    const tx = cx + Math.cos(tokenAngle) * r;
+    const ty = cy + Math.sin(tokenAngle) * r;
+    ctx.save();
+    ctx.shadowColor = '#ff7b72';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#ff7b72';
+    ctx.beginPath();
+    ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 8px Nunito';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('▶', tx, ty);
+    ctx.restore();
+
+    // Eyes on passed nodes
+    nodes.forEach((n, i) => {
+      // Check if token has passed this node
+      const nodeA = n.angle;
+      let startA = nodes[0].angle;
+      let passed = false;
+      // Simple: compare normalized angles
+      const norm = a => ((a % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+      const ta = norm(tokenAngle);
+      const sa = norm(startA);
+      const na = norm(nodeA);
+      if (sa <= ta) passed = sa <= na && na <= ta;
+      else passed = na >= sa || na <= ta;
+
+      if (passed && i !== activeNode && i !== targetNode) {
+        ctx.save();
+        ctx.globalAlpha = 0.7;
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('👁', n.x, n.y - 30);
+        ctx.restore();
+      }
+    });
+  }
+}
+
+function animateRing() {
+  stopRing();
+  const canvas = document.getElementById('canvas-ring');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const pcs = 6;
+  const cx = w/2, cy = h/2;
+  const r = Math.min(w,h)*0.32;
+
+  const fromIdx = 0;
+  const toIdx = 4;
+  const startAngle = -Math.PI/2;
+  const targetAngle = (toIdx/pcs)*Math.PI*2 - Math.PI/2;
+
+  // Travel clockwise from fromIdx to toIdx
+  const totalArc = ((targetAngle - startAngle) + Math.PI*2) % (Math.PI*2);
+
+  document.getElementById('status-ring').textContent = 'Токен движется по кольцу от ПК 1 к ПК 5 — проходит через каждый узел по очереди...';
+
+  let t = 0;
+  function frame() {
+    t += 0.006;
+    const phase = Math.min(t, 1);
+    const currentAngle = startAngle + totalArc * phase;
+    drawRingStatic(ctx, w, h, currentAngle, fromIdx, toIdx);
+
+    if (phase < 1) {
+      ringAnim = requestAnimationFrame(frame);
+    } else {
+      document.getElementById('status-ring').textContent = '✅ Пакет доставлен ПК 5. Токен прошёл через ПК 2, 3, 4 — каждый проверил адрес и передал дальше.';
+      setTimeout(() => drawRingStatic(ctx, w, h), 2500);
+    }
+  }
+  ringAnim = requestAnimationFrame(frame);
+}
+
+function stopRing() {
+  if (ringAnim) { cancelAnimationFrame(ringAnim); ringAnim = null; }
+  const canvas = document.getElementById('canvas-ring');
+  drawRingStatic(canvas.getContext('2d'), canvas.width, canvas.height);
+  document.getElementById('status-ring').textContent = 'Нажмите «Запустить токен» чтобы увидеть передачу данных';
+}
+
+// ══════════════════════════════════════════
+// STAR TOPOLOGY
+// ══════════════════════════════════════════
+let starAnim = null;
+
+function drawStarStatic(ctx, w, h, packetPhase = -1, fromIdx = -1, toIdx = -1) {
+  ctx.clearRect(0, 0, w, h);
+  const color = '#58a6ff';
+  const pcs = 6;
+  const cx = w/2, cy = h/2;
+  const r = Math.min(w,h) * 0.33;
+
+  const nodes = [];
+  for (let i = 0; i < pcs; i++) {
+    const angle = (i/pcs)*Math.PI*2 - Math.PI/2;
+    nodes.push({ x: cx + Math.cos(angle)*r, y: cy + Math.sin(angle)*r });
+  }
+
+  // Draw cables to all nodes (dim unless active)
+  nodes.forEach((n, i) => {
+    const isActive = (i === fromIdx || i === toIdx) && packetPhase >= 0;
+    ctx.save();
+    if (isActive) { ctx.shadowColor = color; ctx.shadowBlur = 12; }
+    ctx.strokeStyle = isActive ? color : '#30363d';
+    ctx.lineWidth = isActive ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(n.x, n.y);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Draw switch
+  drawSwitch(ctx, cx, cy, color);
+
+  // Draw PCs
+  nodes.forEach((n, i) => {
+    const isActive = (i === fromIdx || i === toIdx) && packetPhase >= 0;
+    drawPC(ctx, n.x, n.y, `ПК ${i+1}`, color, isActive, 24);
+  });
+
+  // Packet animation
+  if (packetPhase >= 0 && fromIdx >= 0 && toIdx >= 0) {
+    const fn = nodes[fromIdx];
+    const tn = nodes[toIdx];
+
+    let px, py;
+    if (packetPhase <= 0.5) {
+      // Phase 1: from → switch
+      const t = packetPhase * 2;
+      px = lerp(fn.x, cx, t);
+      py = lerp(fn.y, cy, t);
+    } else {
+      // Phase 2: switch → to
+      const t = (packetPhase - 0.5) * 2;
+      px = lerp(cx, tn.x, t);
+      py = lerp(cy, tn.y, t);
+    }
+
+    ctx.save();
+    ctx.shadowColor = '#ff7b72';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#ff7b72';
+    ctx.beginPath();
+    ctx.roundRect(px - 14, py - 9, 28, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 8px Nunito';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DATA', px, py);
+    ctx.restore();
+  }
+}
+
+function animateStar() {
+  stopStar();
+  const canvas = document.getElementById('canvas-star');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+
+  const fromIdx = 0;
+  const toIdx = 3;
+
+  document.getElementById('status-star').textContent = 'ПК 1 → Коммутатор → ПК 4. Остальные компьютеры пакет не получают вообще!';
+
+  let t = 0;
+  function frame() {
+    t += 0.008;
+    const phase = Math.min(t, 1);
+    drawStarStatic(ctx, w, h, phase, fromIdx, toIdx);
+    if (phase < 1) {
+      starAnim = requestAnimationFrame(frame);
+    } else {
+      document.getElementById('status-star').textContent = '✅ Пакет доставлен только ПК 4. ПК 2, 3, 5, 6 — ничего не получили и ничего не знают об этом пакете.';
+      setTimeout(() => drawStarStatic(ctx, w, h), 2500);
+    }
+  }
+  starAnim = requestAnimationFrame(frame);
+}
+
+function stopStar() {
+  if (starAnim) { cancelAnimationFrame(starAnim); starAnim = null; }
+  const canvas = document.getElementById('canvas-star');
+  drawStarStatic(canvas.getContext('2d'), canvas.width, canvas.height);
+  document.getElementById('status-star').textContent = 'Нажмите «Отправить пакет» чтобы увидеть передачу данных';
+}
+
+// ══════════════════════════════════════════
+// DISTRIBUTED TOPOLOGY — Dijkstra pathfinding
+// ══════════════════════════════════════════
+let distAnim = null;
+let distPhase = 'idle'; // idle | searching | found | blocked
+
+function getDistNodes(w, h) {
+  const cx = w/2, cy = h/2 - 10;
+  return [
+    { x: cx,        y: cy-115, label:'ПК 1' },
+    { x: cx+130,    y: cy-55,  label:'ПК 2' },
+    { x: cx+125,    y: cy+65,  label:'ПК 3' },
+    { x: cx,        y: cy+115, label:'ПК 4' },
+    { x: cx-125,    y: cy+65,  label:'ПК 5' },
+    { x: cx-130,    y: cy-55,  label:'ПК 6' },
+    { x: cx+50,     y: cy+5,   label:'ПК 7' },
+  ];
+}
+
+// adjacency with weights = pixel distances
+const distEdges = [
+  [0,1],[0,5],[0,6],
+  [1,2],[1,6],
+  [2,3],[2,6],
+  [3,4],[3,6],
+  [4,5],[4,6],
+  [5,6]
+];
+
+let blockedEdge = null; // edge removed to show rerouting
+
+function edgeDist(nodes, a, b) {
+  const dx = nodes[a].x - nodes[b].x;
+  const dy = nodes[a].y - nodes[b].y;
+  return Math.round(Math.sqrt(dx*dx + dy*dy));
+}
+
+// Dijkstra — returns { dist, prev }
+function dijkstra(nodes, edges, start, blocked) {
+  const n = nodes.length;
+  const dist = Array(n).fill(Infinity);
+  const prev = Array(n).fill(-1);
+  const visited = Array(n).fill(false);
+  dist[start] = 0;
+
+  // Build adjacency
+  const adj = Array.from({length:n}, () => []);
+  edges.forEach(([a,b]) => {
+    if (blocked && ((blocked[0]===a&&blocked[1]===b)||(blocked[0]===b&&blocked[1]===a))) return;
+    const w = edgeDist(nodes, a, b);
+    adj[a].push({to:b, w});
+    adj[b].push({to:a, w});
+  });
+
+  for (let i = 0; i < n; i++) {
+    // find min dist unvisited
+    let u = -1;
+    for (let v = 0; v < n; v++) {
+      if (!visited[v] && (u === -1 || dist[v] < dist[u])) u = v;
+    }
+    if (dist[u] === Infinity) break;
+    visited[u] = true;
+    adj[u].forEach(({to, w}) => {
+      if (dist[u] + w < dist[to]) {
+        dist[to] = dist[u] + w;
+        prev[to] = u;
+      }
+    });
+  }
+  return { dist, prev };
+}
+
+function getPath(prev, target) {
+  const path = [];
+  let cur = target;
+  while (cur !== -1) { path.unshift(cur); cur = prev[cur]; }
+  return path;
+}
+
+// ── Draw ──
+function drawDistScene(ctx, w, h, opts = {}) {
+  ctx.clearRect(0, 0, w, h);
+  const color = '#e040fb';
+  const nodes = getDistNodes(w, h);
+  const { activePath=[], packetT=-1, searchedEdges=[], distLabels={}, blocked=null, altPath=[] } = opts;
+
+  // Draw all edges
+  distEdges.forEach(([a, b]) => {
+    const isBlocked  = blocked && ((blocked[0]===a&&blocked[1]===b)||(blocked[0]===b&&blocked[1]===a));
+    const isActive   = !isBlocked && activePath.some((_,i) => i < activePath.length-1 &&
+      ((activePath[i]===a&&activePath[i+1]===b)||(activePath[i]===b&&activePath[i+1]===a)));
+    const isAlt      = !isBlocked && !isActive && altPath.some((_,i) => i < altPath.length-1 &&
+      ((altPath[i]===a&&altPath[i+1]===b)||(altPath[i]===b&&altPath[i+1]===a)));
+    const isSearched = !isBlocked && !isActive && searchedEdges.some(e =>
+      (e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a));
+
+    ctx.save();
+    if (isActive)   { ctx.shadowColor = color; ctx.shadowBlur = 14; }
+    if (isBlocked)  { ctx.setLineDash([6,5]); }
+
+    ctx.strokeStyle = isActive  ? color
+                    : isAlt     ? 'rgba(224,64,251,0.3)'
+                    : isSearched? '#444'
+                    : isBlocked ? '#ff3f6c'
+                    : '#252d38';
+    ctx.lineWidth   = isActive ? 4 : isBlocked ? 2 : 2;
+    ctx.beginPath();
+    ctx.moveTo(nodes[a].x, nodes[a].y);
+    ctx.lineTo(nodes[b].x, nodes[b].y);
+    ctx.stroke();
+
+    // Blocked X mark
+    if (isBlocked) {
+      const mx=(nodes[a].x+nodes[b].x)/2, my=(nodes[a].y+nodes[b].y)/2;
+      ctx.setLineDash([]);
+      ctx.strokeStyle='#ff3f6c'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.moveTo(mx-7,my-7); ctx.lineTo(mx+7,my+7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx+7,my-7); ctx.lineTo(mx-7,my+7); ctx.stroke();
+    }
+
+    // Arrow on active path edges
+    if (isActive) {
+      const idx = activePath.findIndex((_,i) => i < activePath.length-1 &&
+        ((activePath[i]===a&&activePath[i+1]===b)||(activePath[i]===b&&activePath[i+1]===a)));
+      const fromN = activePath[idx], toN = activePath[idx+1];
+      const mx=(nodes[fromN].x+nodes[toN].x)/2, my=(nodes[fromN].y+nodes[toN].y)/2;
+      const angle = Math.atan2(nodes[toN].y-nodes[fromN].y, nodes[toN].x-nodes[fromN].x);
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(mx+Math.cos(angle)*9, my+Math.sin(angle)*9);
+      ctx.lineTo(mx+Math.cos(angle+2.5)*6, my+Math.sin(angle+2.5)*6);
+      ctx.lineTo(mx+Math.cos(angle-2.5)*6, my+Math.sin(angle-2.5)*6);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Edge weight label
+    if (isActive || isAlt || isSearched) {
+      const mx=(nodes[a].x+nodes[b].x)/2, my=(nodes[a].y+nodes[b].y)/2;
+      const d = edgeDist(nodes, a, b);
+      ctx.setLineDash([]);
+      ctx.font = '10px Nunito'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillStyle = isActive ? color : '#444';
+      // offset label slightly
+      const angle2 = Math.atan2(nodes[b].y-nodes[a].y, nodes[b].x-nodes[a].x);
+      const ox = Math.sin(angle2)*10, oy = -Math.cos(angle2)*10;
+      ctx.fillText(d, mx+ox, my+oy);
+    }
+    ctx.restore();
+  });
+
+  // Distance labels on nodes (Dijkstra state)
+  Object.entries(distLabels).forEach(([idx, val]) => {
+    const n2 = nodes[+idx];
+    ctx.save();
+    ctx.font = 'bold 11px Nunito'; ctx.textAlign='center';
+    ctx.fillStyle = val === '✓' ? '#3fb950' : '#f7a800';
+    ctx.fillText(val, n2.x, n2.y - 38);
+    ctx.restore();
+  });
+
+  // Draw nodes
+  nodes.forEach((n2, i) => {
+    const isOnPath = activePath.includes(i) || altPath.includes(i);
+    drawPC(ctx, n2.x, n2.y, n2.label, color, isOnPath, 24);
+  });
+
+  // Moving packet
+  if (packetT >= 0 && activePath.length >= 2) {
+    const total = activePath.length - 1;
+    const segIdx = Math.min(Math.floor(packetT * total), total-1);
+    const segT   = packetT * total - segIdx;
+    const na = nodes[activePath[segIdx]], nb = nodes[activePath[segIdx+1]];
+    const px = lerp(na.x, nb.x, segT), py = lerp(na.y, nb.y, segT);
+    ctx.save();
+    ctx.shadowColor='#ff7b72'; ctx.shadowBlur=20;
+    ctx.fillStyle='#ff7b72';
+    ctx.beginPath(); ctx.roundRect(px-16,py-10,32,20,5); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 9px Nunito';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('DATA', px, py);
+    ctx.restore();
+  }
+}
+
+// ── Animation phases ──
+function animateDist() {
+  stopDist();
+  const canvas = document.getElementById('canvas-dist');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const nodes = getDistNodes(w, h);
+
+  const FROM = 0, TO = 3;
+
+  // Phase 1: show Dijkstra exploration (0..2s)
+  // Phase 2: highlight shortest path + send packet (2..4s)
+  // Phase 3: block one edge, show rerouting (4..7s)
+
+  let start = null;
+  const PHASE1 = 1800, PHASE2 = 1500, PHASE3_WAIT = 800, PHASE3 = 1800;
+
+  // Pre-compute
+  const { dist: dist1, prev: prev1 } = dijkstra(nodes, distEdges, FROM, null);
+  const shortPath = getPath(prev1, TO);
+  // block an edge on the short path
+  const blockIdx = 1; // block edge shortPath[1]→shortPath[2]
+  const bEdge = [shortPath[blockIdx], shortPath[blockIdx+1]];
+  const { dist: dist2, prev: prev2 } = dijkstra(nodes, distEdges, FROM, bEdge);
+  const altPath = getPath(prev2, TO);
+
+  const statusEl = document.getElementById('status-dist');
+
+  function frame(ts) {
+    if (!start) start = ts;
+    const elapsed = ts - start;
+
+    if (elapsed < PHASE1) {
+      // Dijkstra exploration animation
+      const progress = elapsed / PHASE1;
+      const numEdgesShown = Math.floor(progress * distEdges.length);
+      const searchedEdges = distEdges.slice(0, numEdgesShown);
+
+      // Show dist labels gradually
+      const labels = {};
+      nodes.forEach((_, i) => {
+        const show = Math.floor(progress * nodes.length);
+        if (i <= show && dist1[i] !== Infinity) {
+          labels[i] = i === FROM ? '0' : (dist1[i] < 9999 ? dist1[i] : '?');
+        }
+      });
+
+      drawDistScene(ctx, w, h, { searchedEdges, distLabels: labels });
+      statusEl.textContent = '🔍 Алгоритм исследует все возможные пути и считает их длину...';
+      distAnim = requestAnimationFrame(frame);
+
+    } else if (elapsed < PHASE1 + PHASE2) {
+      // Show shortest path + send packet
+      const t2 = (elapsed - PHASE1) / PHASE2;
+      const labels = {};
+      nodes.forEach((_, i) => { if (dist1[i] !== Infinity) labels[i] = i===FROM?'0':dist1[i]; });
+      drawDistScene(ctx, w, h, { activePath: shortPath, packetT: t2, distLabels: labels, searchedEdges: distEdges });
+      statusEl.textContent = `✅ Найден кратчайший путь: ${shortPath.map(i=>'ПК'+(i+1)).join(' → ')} (длина ${dist1[TO]})`;
+      distAnim = requestAnimationFrame(frame);
+
+    } else if (elapsed < PHASE1 + PHASE2 + PHASE3_WAIT) {
+      // Pause — show blocked edge
+      const labels = {};
+      nodes.forEach((_, i) => { if (dist1[i] !== Infinity) labels[i] = i===FROM?'0':dist1[i]; });
+      drawDistScene(ctx, w, h, { activePath: shortPath, blocked: bEdge, distLabels: labels });
+      statusEl.textContent = `⚠️ Один кабель оборван! ПК${bEdge[0]+1} — ПК${bEdge[1]+1} недоступен. Ищем новый маршрут...`;
+      distAnim = requestAnimationFrame(frame);
+
+    } else if (elapsed < PHASE1 + PHASE2 + PHASE3_WAIT + PHASE3) {
+      // Reroute along alt path
+      const t3 = (elapsed - PHASE1 - PHASE2 - PHASE3_WAIT) / PHASE3;
+      const labels = {};
+      nodes.forEach((_, i) => { if (dist2[i] !== Infinity) labels[i] = i===FROM?'0':dist2[i]; });
+      drawDistScene(ctx, w, h, { activePath: altPath, packetT: t3, blocked: bEdge, altPath: shortPath, distLabels: labels });
+      statusEl.textContent = `🔄 Новый маршрут: ${altPath.map(i=>'ПК'+(i+1)).join(' → ')} (длина ${dist2[TO]}) — пакет доставлен!`;
+      distAnim = requestAnimationFrame(frame);
+
+    } else {
+      // Final static
+      drawDistScene(ctx, w, h, { activePath: altPath, blocked: bEdge });
+      statusEl.textContent = `✅ Сеть нашла обходной путь автоматически! Именно так работает маршрутизация в Интернете.`;
+    }
+  }
+
+  distAnim = requestAnimationFrame(frame);
+}
+
+function stopDist() {
+  if (distAnim) { cancelAnimationFrame(distAnim); distAnim = null; }
+  const canvas = document.getElementById('canvas-dist');
+  if (canvas) drawDistScene(canvas.getContext('2d'), canvas.width, canvas.height);
+  document.getElementById('status-dist').textContent = 'Нажмите «Отправить пакет» — алгоритм найдёт кратчайший путь и покажет переключение при обрыве';
+}
+
+// ══════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.topology-panel').forEach(p => p.classList.remove('visible'));
+  document.querySelectorAll('.tab').forEach(t => t.className = 'tab');
+  document.getElementById('panel-' + name).classList.add('visible');
+  const tabMap = { bus: 0, ring: 1, star: 2, dist: 3 };
+  const tabs = document.querySelectorAll('.tab');
+  tabs[tabMap[name]].classList.add('active-' + name);
+  // Stop all animations
+  stopBus(); stopRing(); stopStar(); stopDist();
+  // Redraw current
+  setTimeout(() => initCanvas(name), 50);
+}
+
+function initCanvas(name) {
+  const canvas = document.getElementById('canvas-' + name);
+  resizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  if (name === 'bus')  drawBusStatic(ctx, canvas.width, canvas.height);
+  if (name === 'ring') drawRingStatic(ctx, canvas.width, canvas.height);
+  if (name === 'star') drawStarStatic(ctx, canvas.width, canvas.height);
+  if (name === 'dist') drawDistScene(ctx, canvas.width, canvas.height);
+}
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+window.addEventListener('load', () => {
+  ['bus','ring','star','dist'].forEach(name => initCanvas(name));
+});
+
+window.addEventListener('resize', () => {
+  ['bus','ring','star','dist'].forEach(name => initCanvas(name));
+});
+</script>
+</body>
+</html>
